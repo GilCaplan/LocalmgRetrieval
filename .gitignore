@@ -1,0 +1,56 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Sensitive / personal: never commit your real config (contains local folder
+# paths). Commit config.example.yaml instead.
+# ─────────────────────────────────────────────────────────────────────────────
+config.yaml
+config.*.yaml
+!config.example.yaml
+
+# Index / database / caches — the built artifacts and your image data.
+# (By default these live in ~/.imgretrieval, but ignore any local ./data too.)
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.npz
+*.npy
+descriptors/
+thumbs/
+codebook_*.npy
+vlad_pca.npz
+index.npz
+
+# Demo: downloaded photos are regenerable via demo/fetch_images.py; the demo
+# index is generated. Keep the committed result montages in demo/examples/.
+demo/images/
+demo/data/
+demo/variant_bases.txt
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Model / HF caches if ever placed locally
+.cache/
+models/
+*.pt
+*.bin
+*.safetensors
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,52 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# imgRetrieval configuration — copy to config.yaml and edit.
+#   cp config.example.yaml config.yaml
+# config.yaml is gitignored (it contains your personal folder paths).
+#
+# A folder entry is either:
+#   - a plain path                      -> index every image found (recursive)
+#   - {path: ..., sample: N}            -> deterministically index only N of them
+# ─────────────────────────────────────────────────────────────────────────────
+
+folders:
+  - ~/Pictures
+  - ~/Downloads
+  # Sample big "dataset" folders instead of indexing all of them:
+  # - path: ~/Datasets/some-large-set
+  #   sample: 1000
+
+# Built artifacts live here (kept OUTSIDE the scanned folders, and gitignored).
+data_dir: ~/.imgretrieval/data
+
+feature:
+  type: sift          # sift (recommended) | orb (faster, lower quality)
+  max_features: 500
+  root_sift: true
+  max_side: 1024
+  workers: 0          # 0 = auto (cpu_count-1) parallel extraction; 1 = serial
+
+codebook:
+  bow_clusters: 1024
+  vlad_clusters: 64
+  train_sample_images: 300
+  train_sample_per_image: 200
+  vlad_pca_dim: 0     # 0 = off; else PCA-whiten VLAD to this many dims
+
+# CLIP powers text->image and text+image fusion search (needs torch+transformers).
+clip:
+  enabled: true
+  model: openai/clip-vit-base-patch32
+  device: auto        # auto | cpu | cuda | mps
+  batch_size: 32
+
+# Optional BLIP captions (shown as labels). Not required for text search.
+captioning:
+  enabled: false
+  model: Salesforce/blip-image-captioning-base
+  device: auto
+
+search:
+  default_top_k: 12
+  rerank: true            # geometric (RANSAC) re-rank of top BoW/VLAD candidates
+  rerank_candidates: 50
+  rerank_min_inliers: 8

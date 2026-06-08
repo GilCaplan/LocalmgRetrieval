@@ -1,0 +1,5 @@
+# ML extras: power CLIP (text / image / fusion search) and BLIP (captions).
+# Large download. Runs on GPU automatically when available (CUDA / Apple MPS),
+# otherwise CPU. Not needed if you only use BoW/VLAD with clip.enabled: false.
+torch>=2.1
+transformers>=4.38

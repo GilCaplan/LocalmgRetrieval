@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>imgRetrieval</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#272c36; --fg:#e6e9ef; --muted:#9aa3b2; --accent:#5b8cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap;}
+  h1 { font-size:18px; margin:0; }
+  .muted { color:var(--muted); }
+  .wrap { max-width:1100px; margin:0 auto; padding:20px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  select, input[type=text], input[type=number] { width:100%; padding:8px 10px; background:#11141a; color:var(--fg); border:1px solid var(--line); border-radius:8px; }
+  button { background:var(--accent); color:#fff; border:0; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+  button.secondary { background:#2a2f3a; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .row > div { flex:1; min-width:160px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
+  .card { background:#11141a; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .card img { width:100%; height:150px; object-fit:cover; display:block; background:#000; cursor:zoom-in;}
+  .card .meta { padding:8px; font-size:12px; }
+  .score { color:var(--accent); font-weight:600; }
+  .cap { color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .drop { border:1.5px dashed var(--line); border-radius:8px; padding:14px; text-align:center; color:var(--muted); }
+  .drop.has { border-color:var(--accent); color:var(--fg); }
+  .stat { display:inline-block; margin-right:14px; }
+  #bar { height:6px; background:#11141a; border-radius:4px; overflow:hidden; margin-top:8px; display:none; }
+  #bar > div { height:100%; width:0%; background:var(--accent); transition:width .2s; }
+  dialog { background:var(--panel); border:1px solid var(--line); border-radius:10px; color:var(--fg); max-width:90vw; padding:12px; }
+  dialog img { max-width:86vw; max-height:78vh; display:block; border-radius:6px; cursor:zoom-out; }
+  .modalbar { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .modalbar .name { font-size:12px; color:var(--muted); max-width:50vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 imgRetrieval</h1>
+  <span class="muted" id="statusline">loading…</span>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="row">
+      <div>
+        <label>Method</label>
+        <select id="method">
+          <option value="clip">CLIP (image → image)</option>
+          <option value="text">Text → image (CLIP)</option>
+          <option value="fusion">Text + Image → image (CLIP)</option>
+          <option value="vlad">VLAD (image → image)</option>
+          <option value="bow">BoW (image → image)</option>
+        </select>
+      </div>
+      <div>
+        <label>Top K</label>
+        <input type="number" id="topk" value="12" min="1" max="100" />
+      </div>
+      <div style="flex:2">
+        <label id="qlabel">Query image</label>
+        <div id="drop" class="drop">Drop an image here or click to choose</div>
+        <input type="file" id="file" accept="image/*" style="display:none" />
+        <input type="text" id="text" placeholder="e.g. a dog on the beach" style="display:none; margin-top:8px" />
+        <div id="alphaWrap" style="display:none; margin-top:8px">
+          <label>Text ↔ Image weight (<span id="alphaVal">0.5</span>)</label>
+          <input type="range" id="alpha" min="0" max="1" step="0.05" value="0.5" style="width:100%" />
+        </div>
+      </div>
+      <div style="flex:0 0 auto">
+        <button id="go">Search</button>
+      </div>
+    </div>
+    <div id="preview" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="align-items:center">
+      <div style="flex:2">
+        <strong>Library</strong>
+        <div id="libstats" class="muted">—</div>
+      </div>
+      <div style="flex:0 0 auto; display:flex; gap:8px;">
+        <button class="secondary" id="indexBtn">Scan &amp; index new images</button>
+        <button class="secondary" id="retrainBtn" title="Rebuild vocabulary from all images">Retrain</button>
+      </div>
+    </div>
+    <div id="bar"><div></div></div>
+    <div id="joblog" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div id="results" class="grid"></div>
+</div>
+
+<dialog id="modal">
+  <div class="modalbar">
+    <span class="name" id="modalName"></span>
+    <span style="flex:1"></span>
+    <button class="secondary" id="btnReveal">📂 Reveal in file manager</button>
+    <button class="secondary" id="btnOpen">↗ Open</button>
+    <button class="secondary" id="btnClose">✕ Close</button>
+  </div>
+  <img id="modalImg" />
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+let file = null;
+
+function setMode() {
+  const m = $('#method').value;
+  const needsImage = ['clip','vlad','bow','fusion'].includes(m);
+  const needsText  = ['text','fusion'].includes(m);
+  $('#drop').style.display = needsImage ? 'block' : 'none';
+  $('#text').style.display = needsText ? 'block' : 'none';
+  $('#alphaWrap').style.display = (m === 'fusion') ? 'block' : 'none';
+  $('#qlabel').textContent =
+    m === 'fusion' ? 'Query: text + image' :
+    needsText ? 'Query text' : 'Query image';
+}
+$('#method').addEventListener('change', setMode);
+$('#alpha').addEventListener('input', e => $('#alphaVal').textContent = e.target.value);
+
+// file picking + drag/drop
+$('#drop').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => { file = e.target.files[0]; showPreview(); });
+['dragover','dragenter'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('has'); }));
+['dragleave','drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('has'); }));
+$('#drop').addEventListener('drop', e => { file = e.dataTransfer.files[0]; showPreview(); });
+
+function showPreview() {
+  if (!file) return;
+  $('#drop').textContent = '📎 ' + file.name;
+  const url = URL.createObjectURL(file);
+  $('#preview').innerHTML = `<img src="${url}" style="height:60px;border-radius:6px;vertical-align:middle"> selected`;
+}
+
+async function refreshStatus() {
+  const s = await (await fetch('/api/status')).json();
+  $('#statusline').textContent =
+    `${s.images} images · ${s.encoded} BoW/VLAD · ${s.clip_embedded ?? 0} CLIP · ${s.feature.toUpperCase()}`;
+  $('#libstats').innerHTML =
+    `<span class="stat">📁 ${s.folders.length} folders</span>` +
+    `<span class="stat">🧠 codebooks: ${s.has_codebooks ? 'ready' : 'not built'}</span>` +
+    `<span class="stat">BoW k=${s.bow_clusters ?? '—'}, VLAD k=${s.vlad_clusters ?? '—'}</span>` +
+    `<span class="stat">✍️ captioning ${s.captioning_enabled ? 'on' : 'off'}</span>`;
+  const job = s.job || {};
+  const running = job.running;
+  $('#indexBtn').disabled = running;
+  $('#retrainBtn').disabled = running;
+  $('#bar').style.display = running ? 'block' : 'none';
+  if (running) {
+    const pct = job.total ? Math.round(100 * job.current / job.total) : 0;
+    $('#bar').firstElementChild.style.width = pct + '%';
+    $('#joblog').textContent = `[${job.stage}] ${job.message}`;
+  } else if (job.stage === 'done' && job.result) {
+    $('#joblog').textContent = JSON.stringify(job.result);
+  } else if (job.stage === 'error') {
+    $('#joblog').textContent = '⚠️ ' + job.message;
+  }
+  return s;
+}
+
+async function poll() {
+  const s = await refreshStatus();
+  if (s.job && s.job.running) setTimeout(poll, 700);
+}
+
+$('#indexBtn').addEventListener('click', async () => {
+  await fetch('/api/index', { method:'POST' }); poll();
+});
+$('#retrainBtn').addEventListener('click', async () => {
+  if (!confirm('Retrain the vocabulary and re-encode all images?')) return;
+  await fetch('/api/retrain', { method:'POST' }); poll();
+});
+
+$('#go').addEventListener('click', async () => {
+  const method = $('#method').value;
+  const needsImage = ['clip','vlad','bow','fusion'].includes(method);
+  const needsText  = ['text','fusion'].includes(method);
+  const txt = $('#text').value.trim();
+  const fd = new FormData();
+  fd.append('method', method);
+  fd.append('top_k', $('#topk').value);
+  if (needsText) {
+    if (!txt) return alert('Enter a text query.');
+    fd.append('text', txt);
+  }
+  if (needsImage) {
+    if (!file) return alert('Choose a query image.');
+    fd.append('image', file);
+  }
+  if (method === 'fusion') fd.append('alpha', $('#alpha').value);
+  $('#go').disabled = true; $('#results').innerHTML = '<span class="muted">searching…</span>';
+  try {
+    const r = await fetch('/api/search', { method:'POST', body:fd });
+    const data = await r.json();
+    if (!r.ok) { $('#results').innerHTML = '<span class="muted">⚠️ ' + (data.detail||'error') + '</span>'; return; }
+    render(data.results);
+  } catch (e) {
+    $('#results').innerHTML = '<span class="muted">⚠️ Could not reach the server. Is it still running? (' + e + ')</span>';
+  } finally { $('#go').disabled = false; }
+});
+
+let resultsData = [];
+function render(results) {
+  resultsData = results || [];
+  if (!resultsData.length) { $('#results').innerHTML = '<span class="muted">No results.</span>'; return; }
+  $('#results').innerHTML = resultsData.map(r => `
+    <div class="card">
+      <img src="/api/thumb/${r.id}" loading="lazy" onclick="zoom(${r.id})" onerror="this.style.opacity=.2"/>
+      <div class="meta">
+        <div class="score">${r.score}${(r.inliers !== undefined && r.inliers !== null) ? ` · ${r.inliers} inliers` : ''}</div>
+        <div class="cap">${r.caption ? r.caption : (r.path.split('/').pop())}</div>
+      </div>
+    </div>`).join('');
+}
+
+let modalId = null;
+function zoom(id) {
+  modalId = id;
+  const r = resultsData.find(x => x.id === id);
+  $('#modalName').textContent = r ? r.path : '';
+  $('#modalName').title = r ? r.path : '';
+  $('#modalImg').src = '/api/image/' + id;
+  $('#modal').showModal();
+}
+$('#modalImg').addEventListener('click', () => $('#modal').close());
+$('#btnClose').addEventListener('click', () => $('#modal').close());
+
+async function fileAction(kind) {
+  if (modalId == null) return;
+  const btn = kind === 'reveal' ? $('#btnReveal') : $('#btnOpen');
+  const label = btn.textContent; btn.textContent = '…';
+  try {
+    const r = await fetch('/api/' + kind + '/' + modalId, { method: 'POST' });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); alert('Could not ' + kind + ': ' + (d.detail || r.status)); }
+  } catch (e) { alert('Could not ' + kind + ': ' + e); }
+  finally { btn.textContent = label; }
+}
+$('#btnReveal').addEventListener('click', () => fileAction('reveal'));
+$('#btnOpen').addEventListener('click', () => fileAction('open'));
+
+setMode();
+refreshStatus();
+poll();
+</script>
+</body>
+</html>

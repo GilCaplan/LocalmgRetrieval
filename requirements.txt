@@ -1,0 +1,13 @@
+# Core (cross-platform: macOS / Windows / Linux)
+numpy>=1.24
+opencv-python>=4.7          # bundles SIFT + ORB; no contrib needed
+scikit-learn>=1.2           # MiniBatchKMeans for codebooks
+Pillow>=9.5                 # image loading + thumbnails
+PyYAML>=6.0                 # config file
+fastapi>=0.110              # web API
+uvicorn[standard]>=0.27     # ASGI server
+python-multipart>=0.0.9     # file uploads in FastAPI
+pillow-heif>=0.15           # HEIC/HEIF decoding (iPhone photos); optional but recommended
+
+# ML extras for CLIP (text/image/fusion search) and BLIP captions:
+# Install with:  pip install -r requirements-ml.txt
